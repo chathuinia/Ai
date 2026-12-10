@@ -9,8 +9,8 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import FSInputFile, KeyboardButton, ReplyKeyboardMarkup
 from gradio_client import Client
+import g4f
 from g4f.client import AsyncClient as G4FClient
-from g4f.Provider import DDG, Blackbox, DeepInfra, FreeGpt
 
 logging.basicConfig(level=logging.INFO)
 
@@ -19,7 +19,6 @@ TOKEN = "9244453928:AAHuVos3jwjG6dJizjUjGeFV9ejuxFsALMU"
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
 
-# Системный промпт для личности Бурмалда ИИ
 BURMALDA_SYSTEM_PROMPT = (
     "Ты — Бурмалда ИИ, фирменный искусственный интеллект креативной студии «Бурмалда AI Studio». "
     "Никогда не называй себя просто ChatGPT или ассистентом OpenAI. "
@@ -173,19 +172,25 @@ async def process_voice(message: types.Message, state: FSMContext):
 async def process_chat(message: types.Message, state: FSMContext):
     await state.clear()
     wait_msg = await message.answer("🧠 Бурмалда ИИ думает...")
-    
-    providers_and_models = [
-        (DDG, "gpt-4o-mini"),
-        (DDG, "llama-3.3-70b"),
-        (Blackbox, "gpt-4o"),
-        (DeepInfra, "meta-llama/Llama-3.3-70B-Instruct"),
-        (FreeGpt, "gpt-4o-mini"),
+
+    # Безопасный список бесплатных провайдеров (без g4f.dev с cake credits)
+    candidates = [
+        ("Blackbox", "gpt-4o"),
+        ("DeepInfra", "meta-llama/Llama-3.3-70B-Instruct"),
+        ("FreeGpt", "gpt-4o-mini"),
+        ("Pizzagpt", "gpt-4o-mini"),
+        ("ChatGptEs", "gpt-4o-mini"),
+        ("Yqcloud", "gpt-4o-mini"),
+        ("Liaobots", "gpt-4o-mini"),
     ]
-    
+
     reply = None
     last_err = ""
-    
-    for provider, model_name in providers_and_models:
+
+    for prov_name, model_name in candidates:
+        provider = getattr(g4f.Provider, prov_name, None)
+        if provider is None:
+            continue
         try:
             client = G4FClient(provider=provider)
             response = await client.chat.completions.create(
@@ -196,7 +201,7 @@ async def process_chat(message: types.Message, state: FSMContext):
                 ],
             )
             text = response.choices[0].message.content
-            if text and len(text.strip()) > 0:
+            if text and len(text.strip()) > 0 and "cake credits" not in text.lower():
                 reply = text
                 break
         except Exception as e:
@@ -207,7 +212,7 @@ async def process_chat(message: types.Message, state: FSMContext):
         if reply:
             await message.answer(reply[:4000])
         else:
-            await message.answer(f"Все бесплатные серверы чата сейчас заняты. Попробуй через минуту.\nОшибка: {last_err[:200]}")
+            await message.answer(f"Бесплатные серверы чата сейчас перегружены. Попробуй еще раз через минуту.\nДетали: {last_err[:150]}")
     finally:
         await wait_msg.delete()
 
