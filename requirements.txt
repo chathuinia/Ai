@@ -1,5 +1,5 @@
-aiogram==3.13.1
-edge-tts==6.1.12
-aiohttp==3.10.5
-gradio_client==1.4.0
+aiogram
+edge-tts
+aiohttp
+gradio_client
 g4f
