@@ -13,7 +13,7 @@ from g4f.client import AsyncClient as G4FClient
 
 logging.basicConfig(level=logging.INFO)
 
-TOKEN = os.getenv("BOT_TOKEN")
+TOKEN = os.getenv("9244453928:AAHuVos3jwjG6dJizjUjGeFV9ejuxFsALMU")
 if not TOKEN:
     raise ValueError("Ошибка: не задана переменная окружения BOT_TOKEN!")
 
