@@ -13,21 +13,17 @@ from g4f.client import AsyncClient as G4FClient
 
 logging.basicConfig(level=logging.INFO)
 
-TOKEN = os.getenv("9244453928:AAHuVos3jwjG6dJizjUjGeFV9ejuxFsALMU")
-if not TOKEN:
-    raise ValueError("Ошибка: не задана переменная окружения BOT_TOKEN!")
+TOKEN = "9244453928:AAHuVos3jwjG6dJizjUjGeFV9ejuxFsALMU"
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
 g4f_client = G4FClient()
-
 
 class StudioStates(StatesGroup):
     waiting_video = State()
     waiting_image = State()
     waiting_voice = State()
     waiting_chat = State()
-
 
 main_menu = ReplyKeyboardMarkup(
     keyboard=[
@@ -38,51 +34,44 @@ main_menu = ReplyKeyboardMarkup(
     resize_keyboard=True
 )
 
-
 @dp.message(Command("start"))
 async def cmd_start(message: types.Message, state: FSMContext):
     await state.clear()
     await message.answer(
-        "🎬 **Бурмалда ИИ-Студио (Без Pollinations и без API)**\n\n"
-        "Подключены топовые open-source нейросети:\n"
+        "🎬 **Бурмалда ИИ-Студио**\n\n"
+        "Подключены топовые нейросети:\n"
         "• **🎬 Видео** — Wan 2.1 / LTX-Video\n"
         "• **🖼 Картинка** — оригинальный FLUX.1-dev\n"
         "• **🗣 Озвучка** — реалистичный голос\n"
-        "• **🧠 Умный ИИ-чат** — GPT-4o / DeepSeek через g4f",
+        "• **🧠 Умный ИИ-чат** — GPT-4o / DeepSeek",
         reply_markup=main_menu,
         parse_mode="Markdown"
     )
-
 
 @dp.message(F.text == "🎬 Видео (Wan 2.1 / LTX)")
 async def btn_video(message: types.Message, state: FSMContext):
     await state.set_state(StudioStates.waiting_video)
     await message.answer(
-        "Опиши сцену для видео (на английском результат будет намного точнее, например: *cinematic drone shot of a futuristic neon city in rain, 4k*):",
+        "Опиши сцену для видео (на английском результат будет точнее, например: *cinematic drone shot of a futuristic neon city in rain, 4k*):",
         parse_mode="Markdown"
     )
-
 
 @dp.message(F.text == "🖼 Картинка (FLUX.1-dev)")
 async def btn_image(message: types.Message, state: FSMContext):
     await state.set_state(StudioStates.waiting_image)
     await message.answer("Что нарисовать? Напиши запрос:")
 
-
 @dp.message(F.text == "🗣 Озвучка")
 async def btn_voice(message: types.Message, state: FSMContext):
     await state.set_state(StudioStates.waiting_voice)
     await message.answer("Напиши текст для озвучки:")
-
 
 @dp.message(F.text == "🧠 Умный ИИ-чат")
 async def btn_chat(message: types.Message, state: FSMContext):
     await state.set_state(StudioStates.waiting_chat)
     await message.answer("Задай вопрос или попроси написать промпт для видео:")
 
-
 def sync_generate_video(prompt: str) -> str:
-    # Пробуем бесплатные Spaces на Hugging Face (LTX-Video и Wan 2.1)
     spaces = [
         ("Lightricks/ltx-video-distilled", "/generate_video"),
         ("Wan-AI/Wan2.1", "/t2v_generation")
@@ -102,7 +91,6 @@ def sync_generate_video(prompt: str) -> str:
             continue
     raise RuntimeError(f"Бесплатные видео-серверы Hugging Face сейчас перегружены (очередь GPU). Попробуй через пару минут.\nДетали: {last_error[:150]}")
 
-
 def sync_generate_image(prompt: str) -> str:
     client = Client("black-forest-labs/FLUX.1-dev")
     result = client.predict(
@@ -116,7 +104,6 @@ def sync_generate_image(prompt: str) -> str:
         api_name="/infer"
     )
     return result[0] if isinstance(result, (list, tuple)) else str(result)
-
 
 @dp.message(StudioStates.waiting_video)
 async def process_video(message: types.Message, state: FSMContext):
@@ -137,7 +124,6 @@ async def process_video(message: types.Message, state: FSMContext):
     finally:
         await wait_msg.delete()
 
-
 @dp.message(StudioStates.waiting_image)
 async def process_image(message: types.Message, state: FSMContext):
     await state.clear()
@@ -157,7 +143,6 @@ async def process_image(message: types.Message, state: FSMContext):
     finally:
         await wait_msg.delete()
 
-
 @dp.message(StudioStates.waiting_voice)
 async def process_voice(message: types.Message, state: FSMContext):
     await state.clear()
@@ -173,7 +158,6 @@ async def process_voice(message: types.Message, state: FSMContext):
         if os.path.exists(file_path):
             os.remove(file_path)
         await wait_msg.delete()
-
 
 @dp.message(StudioStates.waiting_chat)
 async def process_chat(message: types.Message, state: FSMContext):
@@ -191,10 +175,8 @@ async def process_chat(message: types.Message, state: FSMContext):
     finally:
         await wait_msg.delete()
 
-
 async def handle_ping(request):
-    return web.Response(text="Burmalda AI Studio (HF + G4F) is running!")
-
+    return web.Response(text="Burmalda AI Studio is running!")
 
 async def start_web_server():
     app = web.Application()
@@ -205,12 +187,10 @@ async def start_web_server():
     site = web.TCPSite(runner, "0.0.0.0", port)
     await site.start()
 
-
 async def main():
     await start_web_server()
     await bot.delete_webhook(drop_pending_updates=True)
     await dp.start_polling(bot)
-
 
 if __name__ == "__main__":
     asyncio.run(main())
