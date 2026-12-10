@@ -10,6 +10,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import FSInputFile, KeyboardButton, ReplyKeyboardMarkup
 from gradio_client import Client
 from g4f.client import AsyncClient as G4FClient
+from g4f.Provider import DDG, Blackbox, DeepInfra, FreeGpt
 
 logging.basicConfig(level=logging.INFO)
 
@@ -17,7 +18,16 @@ TOKEN = "9244453928:AAHuVos3jwjG6dJizjUjGeFV9ejuxFsALMU"
 
 bot = Bot(token=TOKEN)
 dp = Dispatcher()
-g4f_client = G4FClient()
+
+# Системный промпт для личности Бурмалда ИИ
+BURMALDA_SYSTEM_PROMPT = (
+    "Ты — Бурмалда ИИ, фирменный искусственный интеллект креативной студии «Бурмалда AI Studio». "
+    "Никогда не называй себя просто ChatGPT или ассистентом OpenAI. "
+    "Если тебя спрашивают, кто ты, кто тебя создал или на чем ты работаешь, всегда отвечай, что ты — Бурмалда ИИ, "
+    "основанный на технологиях искусственного интеллекта ChatGPT. "
+    "Общайся дружелюбно, харизматично, с легким юмором и креативом, помогая пользователям придумывать крутые идеи, "
+    "сценарии и промпты для видео и картинок."
+)
 
 class StudioStates(StatesGroup):
     waiting_video = State()
@@ -29,7 +39,7 @@ main_menu = ReplyKeyboardMarkup(
     keyboard=[
         [KeyboardButton(text="🎬 Видео (Wan 2.1 / LTX)")],
         [KeyboardButton(text="🖼 Картинка (FLUX.1-dev)"), KeyboardButton(text="🗣 Озвучка")],
-        [KeyboardButton(text="🧠 Умный ИИ-чат")]
+        [KeyboardButton(text="🧠 Бурмалда ИИ-чат")]
     ],
     resize_keyboard=True
 )
@@ -39,11 +49,11 @@ async def cmd_start(message: types.Message, state: FSMContext):
     await state.clear()
     await message.answer(
         "🎬 **Бурмалда ИИ-Студио**\n\n"
-        "Подключены топовые нейросети:\n"
+        "Добро пожаловать! Выбери инструмент в меню:\n"
         "• **🎬 Видео** — Wan 2.1 / LTX-Video\n"
         "• **🖼 Картинка** — оригинальный FLUX.1-dev\n"
         "• **🗣 Озвучка** — реалистичный голос\n"
-        "• **🧠 Умный ИИ-чат** — GPT-4o / DeepSeek",
+        "• **🧠 Бурмалда ИИ-чат** — фирменный ИИ студии",
         reply_markup=main_menu,
         parse_mode="Markdown"
     )
@@ -66,10 +76,10 @@ async def btn_voice(message: types.Message, state: FSMContext):
     await state.set_state(StudioStates.waiting_voice)
     await message.answer("Напиши текст для озвучки:")
 
-@dp.message(F.text == "🧠 Умный ИИ-чат")
+@dp.message(F.text.in_(["🧠 Бурмалда ИИ-чат", "🧠 Умный ИИ-чат"]))
 async def btn_chat(message: types.Message, state: FSMContext):
     await state.set_state(StudioStates.waiting_chat)
-    await message.answer("Задай вопрос или попроси написать промпт для видео:")
+    await message.answer("Привет! Я **Бурмалда ИИ**. Задай вопрос или попроси придумать идею для видео:", parse_mode="Markdown")
 
 def sync_generate_video(prompt: str) -> str:
     spaces = [
@@ -162,16 +172,42 @@ async def process_voice(message: types.Message, state: FSMContext):
 @dp.message(StudioStates.waiting_chat)
 async def process_chat(message: types.Message, state: FSMContext):
     await state.clear()
-    wait_msg = await message.answer("🧠 Нейросеть пишет ответ...")
+    wait_msg = await message.answer("🧠 Бурмалда ИИ думает...")
+    
+    providers_and_models = [
+        (DDG, "gpt-4o-mini"),
+        (DDG, "llama-3.3-70b"),
+        (Blackbox, "gpt-4o"),
+        (DeepInfra, "meta-llama/Llama-3.3-70B-Instruct"),
+        (FreeGpt, "gpt-4o-mini"),
+    ]
+    
+    reply = None
+    last_err = ""
+    
+    for provider, model_name in providers_and_models:
+        try:
+            client = G4FClient(provider=provider)
+            response = await client.chat.completions.create(
+                model=model_name,
+                messages=[
+                    {"role": "system", "content": BURMALDA_SYSTEM_PROMPT},
+                    {"role": "user", "content": message.text}
+                ],
+            )
+            text = response.choices[0].message.content
+            if text and len(text.strip()) > 0:
+                reply = text
+                break
+        except Exception as e:
+            last_err = str(e)
+            continue
+
     try:
-        response = await g4f_client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[{"role": "user", "content": message.text}],
-        )
-        reply = response.choices[0].message.content
-        await message.answer(reply[:4000])
-    except Exception as e:
-        await message.answer(f"Ошибка чата: {e}")
+        if reply:
+            await message.answer(reply[:4000])
+        else:
+            await message.answer(f"Все бесплатные серверы чата сейчас заняты. Попробуй через минуту.\nОшибка: {last_err[:200]}")
     finally:
         await wait_msg.delete()
 
